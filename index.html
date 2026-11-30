@@ -11,7 +11,7 @@
 
 body {
   margin: 0;
-  padding: 15px;
+  padding: 14px;
   background: #151515;
   color: white;
   font-family: Arial, sans-serif;
@@ -20,96 +20,193 @@ body {
 h1 {
   text-align: center;
   color: #ffcc00;
-  margin: 8px 0 18px;
+}
+
+h2 {
+  color: #ffcc00;
+  font-size: 18px;
+  margin-top: 0;
+}
+
+h3 {
+  font-size: 15px;
 }
 
 .panel {
   background: #292929;
-  padding: 14px;
   border-radius: 12px;
+  padding: 14px;
   margin-bottom: 14px;
 }
 
-h2 {
-  font-size: 17px;
-  margin: 0 0 12px;
-  color: #ffcc00;
-}
-
-label {
-  display: block;
-  margin: 12px 0 6px;
-  font-size: 14px;
-}
-
-input[type="file"],
-input[type="number"],
-button {
-  width: 100%;
-  padding: 12px;
-  border-radius: 8px;
-  border: 0;
+button, select, input {
   font-size: 15px;
-}
-
-input[type="number"] {
-  background: #444;
-  color: white;
+  border-radius: 8px;
 }
 
 button {
   background: #e52b2b;
   color: white;
+  border: 0;
+  padding: 12px;
   font-weight: bold;
-  margin-top: 8px;
 }
-
-button:active { opacity: .7; }
 
 button.secondary {
   background: #444;
 }
 
-#video {
+button.selected {
+  background: #168b45;
+  outline: 2px solid white;
+}
+
+input[type=file] {
+  width: 100%;
+  background: #444;
+  color: white;
+  padding: 10px;
+}
+
+select {
+  width: 100%;
+  padding: 12px;
+  background: #444;
+  color: white;
+}
+
+label {
+  display: block;
+  margin: 12px 0 6px;
+}
+
+.small {
+  color: #bbb;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+#videoArea {
+  position: relative;
   width: 100%;
   background: black;
+  overflow: hidden;
   border-radius: 9px;
+}
+
+#video {
+  width: 100%;
   display: block;
-  max-height: 260px;
+  max-height: 300px;
+  background: black;
+}
+
+.overlay {
+  position: absolute;
+  pointer-events: none;
+  object-fit: contain;
+  display: none;
+  max-width: 38%;
+  max-height: 45%;
+}
+
+#dancerOverlay {
+  left: 50%;
+  bottom: 8%;
+  transform: translateX(-50%);
+}
+
+#runnerOverlay {
+  left: 5%;
+  bottom: 8%;
+  max-width: 25%;
+}
+
+#mobOverlay {
+  right: 5%;
+  bottom: 8%;
+  max-width: 25%;
+}
+
+#songTitle {
+  text-align: center;
+  font-size: 18px;
+  font-weight: bold;
+  margin: 12px;
 }
 
 #chart {
   width: 100%;
   height: 180px;
   background: #080808;
-  border-radius: 9px;
+  border-radius: 8px;
   display: block;
-  margin-top: 10px;
 }
 
-.info {
-  font-size: 13px;
-  color: #ccc;
-  line-height: 1.6;
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
 
-#status {
-  color: #8cff8c;
-  font-size: 13px;
-  white-space: pre-wrap;
-}
-
-#songTitle {
-  font-size: 19px;
-  font-weight: bold;
+.skinCard {
+  background: #3b3b3b;
+  padding: 8px;
+  border-radius: 9px;
   text-align: center;
-  margin: 10px;
+  border: 2px solid transparent;
+}
+
+.skinCard img {
+  width: 100%;
+  height: 95px;
+  object-fit: contain;
+  background: #171717;
+  border-radius: 6px;
+}
+
+.skinCard button {
+  width: 100%;
+  margin-top: 7px;
+  padding: 9px 4px;
+  font-size: 13px;
+}
+
+.skinCard.active {
+  border-color: #ffcc00;
+}
+
+#runnerGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.runnerCard img {
+  height: 75px;
 }
 
 .controls {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
+}
+
+.controls button {
+  width: 100%;
+}
+
+#status {
+  color: #9cff9c;
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid #555;
+  margin: 16px 0;
 }
 </style>
 </head>
@@ -125,21 +222,91 @@ button.secondary {
   <input type="file" id="videoFile" accept="video/*">
 
   <label>TJA譜面</label>
-  <input type="file" id="tjaFile" accept=".tja,text/plain">
+  <input type="file" id="tjaFile" accept=".tja,.txt,text/plain">
 
-  <p class="info">
-    iPhoneの「ファイル」アプリから動画とTJAを選択してください。
+  <p class="small">
+    iPhoneの「ファイル」アプリから選択してください。
   </p>
 </div>
 
 <div class="panel">
-  <h2>② 動画プレビュー</h2>
-  <video id="video" controls playsinline preload="metadata"></video>
+  <h2>② スキン素材の読み込み</h2>
+
+  <p class="small">
+    使用する画像・アニメーション素材をまとめて選択します。
+    ファイル名は次の形式にしてください。
+  </p>
+
+  <p class="small">
+    dancer1.gif / dancer2.gif<br>
+    runner1.gif ～ runner15.gif<br>
+    mob1.gif
+  </p>
+
+  <input
+    type="file"
+    id="skinFiles"
+    accept="image/*"
+    multiple
+  >
+
+  <p class="small">
+    PNG・JPG・WebP・GIFに対応します。
+    GIFなどのアニメーション画像は動いた状態で表示されます。
+  </p>
+
+  <div id="skinStatus" class="small">
+    スキン素材はまだ読み込まれていません。
+  </div>
+</div>
+
+<div class="panel">
+  <h2>③ プレイ画面</h2>
+
+  <div id="videoArea">
+    <video id="video" controls playsinline preload="metadata"></video>
+    <img id="dancerOverlay" class="overlay">
+    <img id="runnerOverlay" class="overlay">
+    <img id="mobOverlay" class="overlay">
+  </div>
+
   <div id="songTitle">曲名：未読み込み</div>
 </div>
 
 <div class="panel">
-  <h2>③ 同期設定</h2>
+  <h2>④ DANCER 選択</h2>
+
+  <p class="small">
+    2パターンを横並びで表示します。
+  </p>
+
+  <div class="grid" id="dancerGrid"></div>
+
+  <p class="small" id="dancerStatus">未選択</p>
+</div>
+
+<div class="panel">
+  <h2>⑤ RUNNER 選択</h2>
+
+  <p class="small">
+    15種類から選択できます。
+  </p>
+
+  <div id="runnerGrid"></div>
+
+  <p class="small" id="runnerStatus">未選択</p>
+</div>
+
+<div class="panel">
+  <h2>⑥ MOB 選択</h2>
+
+  <div class="grid" id="mobGrid"></div>
+
+  <p class="small" id="mobStatus">未選択</p>
+</div>
+
+<div class="panel">
+  <h2>⑦ 同期設定</h2>
 
   <label>譜面の開始位置（動画内の秒数）</label>
   <input type="number" id="chartStart" value="0" step="0.01">
@@ -147,36 +314,31 @@ button.secondary {
   <label>譜面の表示速度</label>
   <input type="number" id="scrollSpeed" value="450" min="100" max="1200">
 
-  <p class="info">
-    開始位置は、動画の何秒目からTJAの譜面を進めるかを指定します。
-  </p>
-
   <button id="applySettings">設定を反映</button>
 </div>
 
 <div class="panel">
-  <h2>④ 譜面表示</h2>
+  <h2>⑧ TJA譜面表示</h2>
   <canvas id="chart"></canvas>
-  <p class="info">
-    赤：ドン　青：カッ<br>
-    譜面は動画の再生時間に合わせて移動します。
+  <p class="small">
+    赤：ドン　青：カッ
   </p>
 </div>
 
 <div class="panel">
-  <h2>⑤ 再生操作</h2>
+  <h2>⑨ 再生操作</h2>
 
   <div class="controls">
     <button id="play">▶ 再生</button>
     <button id="pause" class="secondary">Ⅱ 一時停止</button>
     <button id="restart" class="secondary">最初から</button>
-    <button id="sync" class="secondary">現在位置を確認</button>
+    <button id="sync" class="secondary">同期確認</button>
   </div>
 </div>
 
 <div class="panel">
-  <h2>⑥ 読み込み状況</h2>
-  <div id="status">動画とTJAを読み込んでください。</div>
+  <h2>⑩ 状況</h2>
+  <div id="status">動画・TJA・スキン素材を読み込んでください。</div>
 </div>
 
 <script>
@@ -188,27 +350,25 @@ const statusBox = document.getElementById("status");
 let chartNotes = [];
 let chartLoaded = false;
 let videoURL = null;
-let chartTitle = "未読み込み";
 let chartStart = 0;
 let scrollSpeed = 450;
 let animationId = null;
 
-function status(message) {
+let dancerAssets = {};
+let runnerAssets = {};
+let mobAsset = null;
+
+let dancerSelected = 0;
+let runnerSelected = 0;
+let mobSelected = true;
+
+const dancerOverlay = document.getElementById("dancerOverlay");
+const runnerOverlay = document.getElementById("runnerOverlay");
+const mobOverlay = document.getElementById("mobOverlay");
+
+function setStatus(message) {
   statusBox.textContent = message;
 }
-
-function resizeCanvas() {
-  const rect = canvas.getBoundingClientRect();
-  const ratio = window.devicePixelRatio || 1;
-
-  canvas.width = rect.width * ratio;
-  canvas.height = rect.height * ratio;
-
-  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-}
-
-window.addEventListener("resize", resizeCanvas);
-resizeCanvas();
 
 // 動画読み込み
 document.getElementById("videoFile").addEventListener("change", e => {
@@ -221,8 +381,211 @@ document.getElementById("videoFile").addEventListener("change", e => {
   video.src = videoURL;
   video.load();
 
-  status("動画を読み込みました。\n" + file.name);
+  setStatus("動画を読み込みました。\n" + file.name);
 });
+
+// スキン素材読み込み
+document.getElementById("skinFiles").addEventListener("change", e => {
+  const files = Array.from(e.target.files);
+
+  if (!files.length) return;
+
+  // 前回の画像URLを解放
+  for (const item of Object.values(dancerAssets)) {
+    URL.revokeObjectURL(item.url);
+  }
+
+  for (const item of Object.values(runnerAssets)) {
+    URL.revokeObjectURL(item.url);
+  }
+
+  if (mobAsset) URL.revokeObjectURL(mobAsset.url);
+
+  dancerAssets = {};
+  runnerAssets = {};
+  mobAsset = null;
+
+  for (const file of files) {
+    const name = file.name.toLowerCase();
+    const url = URL.createObjectURL(file);
+
+    let match;
+
+    match = name.match(/^dancer[-_]?([12])\./);
+    if (match) {
+      dancerAssets[Number(match[1])] = {
+        name: file.name,
+        url
+      };
+      continue;
+    }
+
+    match = name.match(/^runner[-_]?([0-9]{1,2})\./);
+    if (match) {
+      const number = Number(match[1]);
+
+      if (number >= 1 && number <= 15) {
+        runnerAssets[number] = {
+          name: file.name,
+          url
+        };
+      } else {
+        URL.revokeObjectURL(url);
+      }
+      continue;
+    }
+
+    if (/^mob(?:1)?\./.test(name)) {
+      mobAsset = {
+        name: file.name,
+        url
+      };
+      continue;
+    }
+
+    URL.revokeObjectURL(url);
+  }
+
+  dancerSelected = 0;
+  runnerSelected = 0;
+
+  renderSkinSelectors();
+
+  const dancerCount = Object.keys(dancerAssets).length;
+  const runnerCount = Object.keys(runnerAssets).length;
+  const mobCount = mobAsset ? 1 : 0;
+
+  document.getElementById("skinStatus").textContent =
+    "読み込み結果：\n" +
+    "DANCER：" + dancerCount + "/2\n" +
+    "RUNNER：" + runnerCount + "/15\n" +
+    "MOB：" + mobCount + "/1";
+
+  setStatus("スキン素材の読み込みが完了しました。");
+});
+
+// 画像カード作成
+function createSkinCard(title, asset, selected, callback) {
+  const card = document.createElement("div");
+  card.className = "skinCard" + (selected ? " active" : "");
+
+  const image = document.createElement("img");
+
+  if (asset) {
+    image.src = asset.url;
+  } else {
+    image.alt = "素材未登録";
+  }
+
+  const heading = document.createElement("div");
+  heading.textContent = title;
+
+  const button = document.createElement("button");
+  button.textContent = selected ? "選択中" : "選択";
+  button.className = selected ? "selected" : "";
+
+  button.addEventListener("click", callback);
+
+  card.appendChild(image);
+  card.appendChild(heading);
+  card.appendChild(button);
+
+  return card;
+}
+
+// スキン一覧更新
+function renderSkinSelectors() {
+  const dancerGrid = document.getElementById("dancerGrid");
+  const runnerGrid = document.getElementById("runnerGrid");
+  const mobGrid = document.getElementById("mobGrid");
+
+  dancerGrid.innerHTML = "";
+  runnerGrid.innerHTML = "";
+  mobGrid.innerHTML = "";
+
+  for (let i = 1; i <= 2; i++) {
+    const asset = dancerAssets[i];
+
+    dancerGrid.appendChild(
+      createSkinCard(
+        "DANCER " + i,
+        asset,
+        dancerSelected === i,
+        () => selectDancer(i)
+      )
+    );
+  }
+
+  for (let i = 1; i <= 15; i++) {
+    const asset = runnerAssets[i];
+
+    runnerGrid.appendChild(
+      createSkinCard(
+        "RUNNER " + i,
+        asset,
+        runnerSelected === i,
+        () => selectRunner(i)
+      )
+    );
+  }
+
+  mobGrid.appendChild(
+    createSkinCard(
+      "MOB 1",
+      mobAsset,
+      mobSelected,
+      () => selectMob()
+    )
+  );
+}
+
+function selectDancer(number) {
+  if (!dancerAssets[number]) {
+    setStatus("DANCER " + number + " の素材がありません。");
+    return;
+  }
+
+  dancerSelected = number;
+  dancerOverlay.src = dancerAssets[number].url;
+  dancerOverlay.style.display = "block";
+
+  document.getElementById("dancerStatus").textContent =
+    "選択中：DANCER " + number;
+
+  renderSkinSelectors();
+}
+
+function selectRunner(number) {
+  if (!runnerAssets[number]) {
+    setStatus("RUNNER " + number + " の素材がありません。");
+    return;
+  }
+
+  runnerSelected = number;
+  runnerOverlay.src = runnerAssets[number].url;
+  runnerOverlay.style.display = "block";
+
+  document.getElementById("runnerStatus").textContent =
+    "選択中：RUNNER " + number;
+
+  renderSkinSelectors();
+}
+
+function selectMob() {
+  if (!mobAsset) {
+    setStatus("MOBの素材がありません。");
+    return;
+  }
+
+  mobSelected = true;
+  mobOverlay.src = mobAsset.url;
+  mobOverlay.style.display = "block";
+
+  document.getElementById("mobStatus").textContent =
+    "選択中：MOB 1";
+
+  renderSkinSelectors();
+}
 
 // TJA読み込み
 document.getElementById("tjaFile").addEventListener("change", async e => {
@@ -231,30 +594,27 @@ document.getElementById("tjaFile").addEventListener("change", async e => {
 
   try {
     let text = await file.text();
-
-    // UTF-8 BOM除去
     text = text.replace(/^\uFEFF/, "");
 
     const result = parseTJA(text);
 
     chartNotes = result.notes;
-    chartTitle = result.title;
     chartLoaded = true;
 
     document.getElementById("songTitle").textContent =
-      "曲名：" + chartTitle;
+      "曲名：" + result.title;
 
-    status(
-      "TJAを読み込みました。\n" +
-      "曲名：" + chartTitle + "\n" +
-      "ノーツ数：" + chartNotes.length + "\n" +
-      "BPM：" + result.bpm
+    setStatus(
+      "TJA読み込み完了\n" +
+      "曲名：" + result.title + "\n" +
+      "BPM：" + result.bpm + "\n" +
+      "ノーツ数：" + chartNotes.length
     );
 
     drawChart();
   } catch (error) {
     chartLoaded = false;
-    status("TJA読み込みエラー：\n" + error.message);
+    setStatus("TJA読み込みエラー：\n" + error.message);
   }
 });
 
@@ -265,22 +625,19 @@ function parseTJA(source) {
   let title = "名称未設定";
   let initialBPM = 120;
   let bpm = 120;
-  let measureNumerator = 4;
-  let measureDenominator = 4;
-
+  let numerator = 4;
+  let denominator = 4;
   let time = 0;
+
   let inChart = false;
   let notes = [];
   let measureBuffer = "";
 
   function parseMeasure(raw) {
     const data = raw.replace(/[^0-9]/g, "");
-
     if (!data.length) return;
 
-    const beatCount =
-      4 * measureNumerator / measureDenominator;
-
+    const beatCount = 4 * numerator / denominator;
     const duration = beatCount * 60 / bpm;
 
     for (let i = 0; i < data.length; i++) {
@@ -289,7 +646,7 @@ function parseTJA(source) {
       if (type >= 1 && type <= 4) {
         notes.push({
           time: time + duration * i / data.length,
-          type: type
+          type
         });
       }
     }
@@ -300,7 +657,7 @@ function parseTJA(source) {
   for (const originalLine of lines) {
     const line = originalLine.trim();
 
-    if (!line) continue;
+    if (!line || line.startsWith("//")) continue;
 
     if (!inChart) {
       const match = line.match(/^([^:]+):\s*(.*)$/);
@@ -310,6 +667,7 @@ function parseTJA(source) {
         const value = match[2].trim();
 
         if (key === "TITLE") title = value;
+
         if (key === "BPM") {
           initialBPM = Number(value);
           bpm = initialBPM;
@@ -328,8 +686,6 @@ function parseTJA(source) {
       break;
     }
 
-    if (line.startsWith("//")) continue;
-
     if (line.startsWith("#")) {
       const command = line.toUpperCase();
 
@@ -339,14 +695,11 @@ function parseTJA(source) {
       }
 
       if (command.startsWith("#MEASURE")) {
-        const value = line.split(/\s+/)[1];
-        const parts = value.split("/").map(Number);
+        const parts = line.split(/\s+/)[1].split("/").map(Number);
 
-        if (parts.length === 2 &&
-            parts[0] > 0 &&
-            parts[1] > 0) {
-          measureNumerator = parts[0];
-          measureDenominator = parts[1];
+        if (parts.length === 2 && parts[0] > 0 && parts[1] > 0) {
+          numerator = parts[0];
+          denominator = parts[1];
         }
       }
 
@@ -381,26 +734,26 @@ function parseTJA(source) {
   };
 }
 
-// 設定反映
+// 同期設定
 document.getElementById("applySettings").addEventListener("click", () => {
   chartStart = Number(document.getElementById("chartStart").value) || 0;
   scrollSpeed = Number(document.getElementById("scrollSpeed").value) || 450;
 
-  status("同期設定を反映しました。");
   drawChart();
+  setStatus("同期設定を反映しました。");
 });
 
 // 再生
 document.getElementById("play").addEventListener("click", async () => {
   if (!video.src) {
-    status("先に動画を読み込んでください。");
+    setStatus("先に動画を読み込んでください。");
     return;
   }
 
   try {
     await video.play();
   } catch (error) {
-    status("再生できませんでした。\n" + error.message);
+    setStatus("動画を再生できませんでした。\n" + error.message);
   }
 });
 
@@ -411,20 +764,37 @@ document.getElementById("pause").addEventListener("click", () => {
 
 // 最初から
 document.getElementById("restart").addEventListener("click", () => {
-  video.currentTime = 0;
   video.pause();
+  video.currentTime = 0;
   drawChart();
 });
 
-// 現在位置確認
+// 同期確認
 document.getElementById("sync").addEventListener("click", () => {
-  const chartTime = video.currentTime - chartStart;
-
-  status(
+  setStatus(
     "動画時間：" + video.currentTime.toFixed(2) + "秒\n" +
-    "譜面時間：" + chartTime.toFixed(2) + "秒"
+    "譜面時間：" +
+    (video.currentTime - chartStart).toFixed(2) + "秒"
   );
 });
+
+// キャンバスサイズ調整
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  const ratio = window.devicePixelRatio || 1;
+
+  canvas.width = rect.width * ratio;
+  canvas.height = rect.height * ratio;
+
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+}
+
+window.addEventListener("resize", () => {
+  resizeCanvas();
+  drawChart();
+});
+
+resizeCanvas();
 
 // 譜面描画
 function drawChart() {
@@ -436,14 +806,14 @@ function drawChart() {
   ctx.fillStyle = "#080808";
   ctx.fillRect(0, 0, width, height);
 
-  // 判定ライン
   const hitX = width * 0.22;
+  const hitY = height * 0.55;
 
   ctx.fillStyle = "white";
   ctx.fillRect(hitX, 0, 3, height);
 
   ctx.fillStyle = "#555";
-  ctx.fillRect(0, height * 0.55, width, 2);
+  ctx.fillRect(0, hitY, width, 2);
 
   if (!chartLoaded) {
     ctx.fillStyle = "#aaa";
@@ -457,24 +827,20 @@ function drawChart() {
   for (const note of chartNotes) {
     const difference = note.time - currentTime;
 
-    if (difference < -0.3) continue;
-    if (difference > 8) continue;
+    if (difference < -0.3 || difference > 8) continue;
 
     const x = hitX + difference * scrollSpeed;
-    const y = height * 0.55;
-
     if (x < -30 || x > width + 30) continue;
 
-    const radius = note.type === 3 || note.type === 4 ? 17 : 13;
+    const radius = note.type >= 3 ? 17 : 13;
 
     ctx.beginPath();
-    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.arc(x, hitY, radius, 0, Math.PI * 2);
 
-    if (note.type === 1 || note.type === 3) {
-      ctx.fillStyle = "#ff3030";
-    } else {
-      ctx.fillStyle = "#258cff";
-    }
+    ctx.fillStyle =
+      note.type === 1 || note.type === 3
+        ? "#ff3030"
+        : "#258cff";
 
     ctx.fill();
 
@@ -485,10 +851,11 @@ function drawChart() {
     ctx.fillStyle = "white";
     ctx.font = "bold 12px sans-serif";
     ctx.textAlign = "center";
+
     ctx.fillText(
       note.type === 1 || note.type === 3 ? "ドン" : "カッ",
       x,
-      y + 4
+      hitY + 4
     );
   }
 }
@@ -507,12 +874,14 @@ video.addEventListener("pause", () => {
     cancelAnimationFrame(animationId);
     animationId = null;
   }
+
   drawChart();
 });
 
 video.addEventListener("seeked", drawChart);
 video.addEventListener("timeupdate", drawChart);
 
+renderSkinSelectors();
 drawChart();
 </script>
 
