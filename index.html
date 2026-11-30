@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Custom Taiko Web</title>
+
+<style>
+body {
+  background:#171717;
+  color:white;
+  font-family:Arial,sans-serif;
+  text-align:center;
+  padding:15px;
+}
+h1 {color:#ffcc33;}
+.panel {
+  background:#292929;
+  padding:18px;
+  margin:15px 0;
+  border-radius:14px;
+}
+select,input,button {
+  padding:12px;
+  margin:8px;
+  max-width:95%;
+  border-radius:8px;
+}
+#drum {
+  width:180px;
+  height:180px;
+  border-radius:50%;
+  background:#e53935;
+  border:12px solid #eeeeee;
+  margin:20px auto;
+}
+#chart {
+  text-align:left;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  background:#111;
+  padding:12px;
+  max-height:220px;
+  overflow:auto;
+}
+audio {width:100%;}
+</style>
+</head>
+
+<body>
+
+<h1>My Custom Taiko Web</h1>
+<p>自分専用の太鼓シミュレーター</p>
+
+<div class="panel">
+<h2>ゲームスキン選択</h2>
+
+<select id="skin">
+<option value="red">Red Skin</option>
+<option value="blue">Blue Skin</option>
+<option value="yellow">Yellow Skin</option>
+<option value="black">Black Skin</option>
+</select>
+<p id="skinName">Red Skin</p>
+</div>
+
+<div class="panel">
+<h2>演奏画面</h2>
+<div id="drum"></div>
+<p>MY TAIKO WEB</p>
+</div>
+
+<div class="panel">
+<h2>TJA譜面読み込み</h2>
+<input type="file" id="tja" accept=".tja,.txt">
+<p id="tjaName">譜面未選択</p>
+<pre id="chart">ここに譜面情報が表示されます。</pre>
+</div>
+
+<div class="panel">
+<h2>MP3音源読み込み</h2>
+<input type="file" id="mp3" accept=".mp3,audio/mpeg">
+<audio id="audio" controls></audio>
+<p id="mp3Name">音源未選択</p>
+</div>
+
+<script>
+const skin = document.getElementById("skin");
+const drum = document.getElementById("drum");
+
+skin.addEventListener("change",()=>{
+ const colors={
+  red:"#e53935",
+  blue:"#1976d2",
+  yellow:"#fbc02d",
+  black:"#444444"
+ };
+ drum.style.background=colors[skin.value];
+ document.getElementById("skinName").textContent=skin.options[skin.selectedIndex].text;
+});
+
+document.getElementById("tja").addEventListener("change",async e=>{
+ const file=e.target.files[0];
+ if(!file)return;
+ document.getElementById("tjaName").textContent=file.name;
+ document.getElementById("chart").textContent=await file.text();
+});
+
+document.getElementById("mp3").addEventListener("change",e=>{
+ const file=e.target.files[0];
+ if(!file)return;
+ const audio=document.getElementById("audio");
+ if(audio.dataset.url)URL.revokeObjectURL(audio.dataset.url);
+ const url=URL.createObjectURL(file);
+ audio.src=url;
+ audio.dataset.url=url;
+ document.getElementById("mp3Name").textContent=file.name;
+});
+</script>
+
+</body>
+</html>
