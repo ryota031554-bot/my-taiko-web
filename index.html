@@ -1,1 +1,514 @@
-{% if version.version and version.commit_short and version.commit %} taiko-web ver.{{version.version}} ({{version.commit_short}}) {% else %} taiko-web vRAINBOW-BETA4 {% endif %}
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ベッター太鼓ウェブ｜2動画合成</title>
+<style>
+:root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",Meiryo,sans-serif;background:#111827;color:#f8fafc}
+*{box-sizing:border-box}
+body{margin:0;padding:16px}
+.app{max-width:900px;margin:auto;display:grid;gap:14px}
+h1{font-size:22px;margin:0}
+.sub,.hint{color:#cbd5e1;font-size:14px;line-height:1.6}
+.panel{background:#1f2937;border:1px solid #374151;border-radius:14px;padding:14px;display:grid;gap:12px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field{display:grid;gap:6px;min-width:0}
+label{font-size:14px;font-weight:700}
+input,select,button{font:inherit}
+input[type=file],input[type=number],select{width:100%;padding:10px;border:1px solid #64748b;border-radius:9px;background:#0f172a;color:#fff}
+input[type=range]{width:100%}
+canvas{width:100%;height:auto;aspect-ratio:16/9;background:#000;border-radius:10px;border:1px solid #64748b;display:block}
+.buttons{display:flex;flex-wrap:wrap;gap:8px}
+button{border:0;border-radius:10px;padding:12px 15px;background:#2563eb;color:#fff;font-weight:700}
+button.secondary{background:#475569}
+button.stop{background:#b91c1c}
+button:disabled{opacity:.4}
+.status{min-height:24px;font-size:13px;color:#bfdbfe;line-height:1.5}
+.download{display:inline-block;color:#93c5fd;font-weight:700;overflow-wrap:anywhere}
+@media(max-width:620px){
+ .fields{grid-template-columns:1fr}
+ body{padding:10px}
+ .panel{padding:12px}
+}
+</style>
+</head>
+<body>
+<main class="app">
+<header>
+<h1>ベッター太鼓ウェブ｜2動画合成</h1>
+<p class="sub">TJA演奏動画を大きく表示し、公式演奏動画を小窓で重ねます。読み込む動画はこの2本だけです。</p>
+</header>
+
+<section class="panel">
+<div class="fields">
+<div class="field">
+<label for="tjaFile">① TJA演奏動画（メイン）</label>
+<input id="tjaFile" type="file" accept="video/*">
+<span id="tjaName" class="hint">未選択</span>
+</div>
+<div class="field">
+<label for="officialFile">② 公式演奏動画（小窓）</label>
+<input id="officialFile" type="file" accept="video/*">
+<span id="officialName" class="hint">未選択</span>
+</div>
+</div>
+
+<div class="fields">
+<div class="field">
+<label for="offset">公式動画の再生位置補正（秒）</label>
+<input id="offset" type="number" value="0" min="-300" max="300" step="0.1">
+<span class="hint">プラス：公式動画を先に進める／マイナス：公式動画を遅らせる</span>
+</div>
+<div class="field">
+<label for="audioChoice">完成動画に入れる音声</label>
+<select id="audioChoice">
+<option value="tja">TJA演奏動画の音声</option>
+<option value="official">公式演奏動画の音声</option>
+<option value="none">音声なし</option>
+</select>
+</div>
+</div>
+
+<div class="fields">
+<div class="field">
+<label for="position">公式動画の小窓の位置</label>
+<select id="position">
+<option value="br">右下</option>
+<option value="tr">右上</option>
+<option value="bl">左下</option>
+<option value="tl">左上</option>
+</select>
+</div>
+<div class="field">
+<label for="size">公式動画の小窓サイズ：<span id="sizeLabel">30%</span></label>
+<input id="size" type="range" min="18" max="45" value="30">
+</div>
+</div>
+</section>
+
+<section class="panel">
+<canvas id="screen" width="1280" height="720"></canvas>
+
+<div class="buttons">
+<button id="playBtn" disabled>先頭からプレビュー再生</button>
+<button id="pauseBtn" class="secondary" disabled>一時停止</button>
+<button id="recordBtn" disabled>合成動画を録画</button>
+<button id="stopBtn" class="stop" disabled>録画終了</button>
+</div>
+
+<div id="status" class="status">2本の動画を選択してください。</div>
+<a id="downloadLink" class="download" hidden>完成動画を開く／保存する</a>
+<p class="hint">音声は選択した動画の音だけを使います。両方の音声を重ねると二重に聞こえるため、片方だけにしています。</p>
+</section>
+
+<p class="hint">※動画はサーバーへ送信せず、端末内のブラウザで合成します。長い動画はiPhoneのメモリ不足や発熱で停止する場合があります。まず短い動画で試してください。</p>
+</main>
+
+<video id="tjaVideo" playsinline preload="auto"></video>
+<video id="officialVideo" playsinline preload="auto"></video>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const canvas = $('screen');
+const ctx = canvas.getContext('2d');
+const tja = $('tjaVideo');
+const official = $('officialVideo');
+const status = $('status');
+
+let tjaURL = null, officialURL = null;
+let audioContext = null, audioDestination = null;
+let tjaGain = null, officialGain = null;
+let recorder = null, chunks = [], lastDownloadURL = null;
+let animationId = null, lastSyncAt = 0;
+
+[tja, official].forEach(v => {
+  v.style.position = 'fixed';
+  v.style.left = '-10000px';
+  v.style.width = '2px';
+  v.style.height = '2px';
+  v.style.opacity = '0.01';
+  v.playsInline = true;
+});
+
+function say(message) {
+  status.textContent = message;
+}
+
+function ready() {
+  const ok = tja.readyState >= 1 && official.readyState >= 1;
+  $('playBtn').disabled = !ok;
+  $('recordBtn').disabled = !ok;
+  $('pauseBtn').disabled = !ok;
+  return ok;
+}
+
+function loadVideo(inputId, video, nameId, which) {
+  $(inputId).addEventListener('change', () => {
+    const file = $(inputId).files && $(inputId).files[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('video/')) {
+      say('動画ファイルを選択してください。');
+      return;
+    }
+
+    const oldURL = which === 'tja' ? tjaURL : officialURL;
+    if (oldURL) URL.revokeObjectURL(oldURL);
+
+    const url = URL.createObjectURL(file);
+
+    if (which === 'tja') tjaURL = url;
+    else officialURL = url;
+
+    video.pause();
+    video.src = url;
+    video.load();
+
+    $(nameId).textContent = file.name;
+    say('動画を読み込み中です…');
+  });
+
+  video.addEventListener('loadedmetadata', () => {
+    const duration = Number.isFinite(video.duration)
+      ? `${video.duration.toFixed(1)}秒`
+      : '長さ不明';
+
+    say(`${which === 'tja' ? 'TJA演奏動画' : '公式演奏動画'}を読み込みました（${duration}）。`);
+
+    if (ready()) {
+      say('2本とも読み込み完了。プレビューまたは録画を開始できます。');
+    }
+  });
+
+  video.addEventListener('error', () => {
+    say('動画を読み込めませんでした。MP4形式など別の動画ファイルを試してください。');
+  });
+}
+
+loadVideo('tjaFile', tja, 'tjaName', 'tja');
+loadVideo('officialFile', official, 'officialName', 'official');
+
+function getOffset() {
+  const value = Number($('offset').value);
+  return Number.isFinite(value) ? Math.max(-300, Math.min(300, value)) : 0;
+}
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function syncOfficial() {
+  if (official.readyState < 1) return;
+
+  const target = clamp(
+    tja.currentTime + getOffset(),
+    0,
+    Number.isFinite(official.duration) ? official.duration : 1e9
+  );
+
+  try {
+    official.currentTime = target;
+  } catch (_) {}
+}
+
+function setAudioGains() {
+  const choice = $('audioChoice').value;
+
+  if (tjaGain && officialGain) {
+    tjaGain.gain.value = choice === 'tja' ? 1 : 0;
+    officialGain.gain.value = choice === 'official' ? 1 : 0;
+    tja.muted = false;
+    official.muted = false;
+  } else {
+    tja.muted = choice !== 'tja';
+    official.muted = choice !== 'official';
+  }
+}
+
+async function setupAudio() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) {
+    setAudioGains();
+    return false;
+  }
+
+  if (!audioContext) {
+    audioContext = new AC();
+    audioDestination = audioContext.createMediaStreamDestination();
+
+    const tjaSource = audioContext.createMediaElementSource(tja);
+    const officialSource = audioContext.createMediaElementSource(official);
+
+    tjaGain = audioContext.createGain();
+    officialGain = audioContext.createGain();
+
+    tjaSource.connect(tjaGain);
+    officialSource.connect(officialGain);
+
+    [tjaGain, officialGain].forEach(gain => {
+      gain.connect(audioContext.destination);
+      gain.connect(audioDestination);
+    });
+  }
+
+  await audioContext.resume();
+  setAudioGains();
+  return true;
+}
+
+function drawCover(video, x, y, w, h) {
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
+
+  if (!vw || !vh || video.readyState < 2) return;
+
+  const scale = Math.max(w / vw, h / vh);
+  const sw = w / scale;
+  const sh = h / scale;
+  const sx = (vw - sw) / 2;
+  const sy = (vh - sh) / 2;
+
+  ctx.drawImage(video, sx, sy, sw, sh, x, y, w, h);
+}
+
+function drawContain(video, x, y, w, h) {
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
+
+  if (!vw || !vh || video.readyState < 2) return;
+
+  const scale = Math.min(w / vw, h / vh);
+  const dw = vw * scale;
+  const dh = vh * scale;
+
+  ctx.fillStyle = '#000';
+  ctx.fillRect(x, y, w, h);
+
+  ctx.drawImage(video, x + (w-dw)/2, y + (h-dh)/2, dw, dh);
+}
+
+function render() {
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  if (tja.readyState >= 2) {
+    drawCover(tja, 0, 0, canvas.width, canvas.height);
+  } else {
+    ctx.fillStyle = '#e5e7eb';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.fillText('TJA演奏動画を選択してください', canvas.width/2, canvas.height/2);
+  }
+
+  if (official.readyState >= 2) {
+    const w = canvas.width * Number($('size').value) / 100;
+    const h = w * 9 / 16;
+    const margin = 24;
+    const pos = $('position').value;
+
+    const x = pos.endsWith('r') ? canvas.width - w - margin : margin;
+    const y = pos.startsWith('t') ? margin : canvas.height - h - margin;
+
+    ctx.save();
+    ctx.fillStyle = '#000';
+    ctx.fillRect(x-5, y-5, w+10, h+10);
+
+    drawContain(official, x, y, w, h);
+
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#fff';
+    ctx.strokeRect(x, y, w, h);
+    ctx.restore();
+  }
+
+  const now = performance.now();
+
+  if (!tja.paused && !official.paused &&
+      now - lastSyncAt > 500 && !official.seeking) {
+
+    const target = clamp(
+      tja.currentTime + getOffset(),
+      0,
+      Number.isFinite(official.duration) ? official.duration : 1e9
+    );
+
+    if (Math.abs(official.currentTime - target) > 0.22) {
+      try {
+        official.currentTime = target;
+      } catch (_) {}
+    }
+
+    lastSyncAt = now;
+  }
+
+  animationId = requestAnimationFrame(render);
+}
+
+render();
+
+async function playFromStart() {
+  if (!ready()) return;
+
+  try {
+    await setupAudio();
+    tja.currentTime = 0;
+    syncOfficial();
+
+    await tja.play();
+    await official.play();
+
+    say('再生中です。公式動画はTJA動画の時間に自動追従します。');
+  } catch (error) {
+    say('再生を開始できませんでした。もう一度ボタンを押してください。');
+  }
+}
+
+function pauseBoth() {
+  tja.pause();
+  official.pause();
+  say('一時停止しました。');
+}
+
+$('playBtn').addEventListener('click', playFromStart);
+$('pauseBtn').addEventListener('click', pauseBoth);
+$('offset').addEventListener('change', syncOfficial);
+
+$('size').addEventListener('input', () => {
+  $('sizeLabel').textContent = `${$('size').value}%`;
+});
+
+$('audioChoice').addEventListener('change', setAudioGains);
+
+tja.addEventListener('ended', () => {
+  official.pause();
+
+  if (recorder && recorder.state === 'recording') {
+    recorder.stop();
+  }
+
+  say('TJA演奏動画が終了しました。');
+});
+
+function chooseMimeType() {
+  if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+
+  const types = [
+    'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+    'video/mp4',
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm'
+  ];
+
+  return types.find(type => MediaRecorder.isTypeSupported(type)) || '';
+}
+
+$('recordBtn').addEventListener('click', async () => {
+  if (!ready()) return;
+
+  if (!window.MediaRecorder || !canvas.captureStream) {
+    say('このブラウザは動画録画に対応していません。');
+    return;
+  }
+
+  try {
+    const hasAudioAPI = await setupAudio();
+
+    tja.currentTime = 0;
+    syncOfficial();
+
+    const stream = canvas.captureStream(30);
+
+    if (hasAudioAPI && $('audioChoice').value !== 'none' && audioDestination) {
+      audioDestination.stream.getAudioTracks().forEach(track => {
+        stream.addTrack(track);
+      });
+    }
+
+    const mimeType = chooseMimeType();
+
+    recorder = mimeType
+      ? new MediaRecorder(stream, {
+          mimeType,
+          videoBitsPerSecond: 5000000
+        })
+      : new MediaRecorder(stream);
+
+    chunks = [];
+
+    recorder.ondataavailable = event => {
+      if (event.data && event.data.size) {
+        chunks.push(event.data);
+      }
+    };
+
+    recorder.onerror = () => {
+      say('録画中にエラーが発生しました。動画を短くして再度お試しください。');
+    };
+
+    recorder.onstop = () => {
+      const type = recorder.mimeType || mimeType || 'video/webm';
+      const blob = new Blob(chunks, { type });
+
+      if (lastDownloadURL) {
+        URL.revokeObjectURL(lastDownloadURL);
+      }
+
+      lastDownloadURL = URL.createObjectURL(blob);
+
+      const ext = type.includes('mp4') ? 'mp4' : 'webm';
+      const link = $('downloadLink');
+
+      link.href = lastDownloadURL;
+      link.download = `taiko-2videos-${Date.now()}.${ext}`;
+      link.hidden = false;
+
+      say(`録画が完成しました（${(blob.size/1024/1024).toFixed(1)} MB）。下のリンクから保存してください。`);
+
+      $('stopBtn').disabled = true;
+      $('recordBtn').disabled = false;
+
+      stream.getTracks().forEach(track => track.stop());
+    };
+
+    recorder.start(1000);
+
+    $('recordBtn').disabled = true;
+    $('stopBtn').disabled = false;
+
+    await tja.play();
+    await official.play();
+
+    say(
+      hasAudioAPI
+        ? '録画中です。TJA動画の時間に合わせて公式動画を合成しています。'
+        : '録画中です（この環境では完成動画に音声が入りません）。'
+    );
+  } catch (error) {
+    say('録画を開始できませんでした。Safariで開き直すか、短い動画でお試しください。');
+  }
+});
+
+$('stopBtn').addEventListener('click', () => {
+  tja.pause();
+  official.pause();
+
+  if (recorder && recorder.state === 'recording') {
+    recorder.stop();
+  }
+
+  $('stopBtn').disabled = true;
+});
+
+window.addEventListener('beforeunload', () => {
+  if (tjaURL) URL.revokeObjectURL(tjaURL);
+  if (officialURL) URL.revokeObjectURL(officialURL);
+  if (lastDownloadURL) URL.revokeObjectURL(lastDownloadURL);
+  if (animationId) cancelAnimationFrame(animationId);
+});
+})();
+</script>
+</body>
+</html>
